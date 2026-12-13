@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal finance dashboard (fictional data)</title>
+<style>
+:root{--bg:#0e1819;--card:#142427;--line:#1f3a3f;--primary:#005966;--accent:#F4EEBE;--green:#5D8D6C;--light:#DCE8E0;--purple:#7030A0;--red:#c96b5d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--light);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px 28px 6px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-size:22px;color:var(--accent);font-weight:600}
+.tag{font-size:12px;color:#9fb5b0}
+main{padding:12px 28px 40px;max-width:1100px;margin:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi small{color:#9fb5b0;display:block;margin-bottom:4px}
+.kpi b{font-size:24px;color:var(--accent);font-variant-numeric:tabular-nums}
+.pos{color:var(--green)!important}.neg{color:var(--red)!important}
+.grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+h2{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--light)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+th{color:#9fb5b0;font-weight:500;cursor:pointer;user-select:none;font-size:13px}
+th:hover{color:var(--accent)}
+.scroll{overflow-x:auto}
+.legend{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:13px}
+.legend span{display:flex;justify-content:space-between;gap:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end}
+label{font-size:12px;color:#9fb5b0;display:flex;flex-direction:column;gap:4px}
+input,select,button{background:#0e1819;color:var(--light);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+button{background:var(--primary);border-color:var(--primary);cursor:pointer}
+button:hover{filter:brightness(1.2)}
+button.ghost{background:none;border-color:var(--line)}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.note{font-size:12px;color:#9fb5b0;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Portfolio dashboard</h1>
+  <span class="tag">Fictional data. Prices are fixed sample values, not live quotes.</span>
+</header>
+<main>
+  <section class="kpis">
+    <div class="card kpi"><small>Market value</small><b id="kv">-</b></div>
+    <div class="card kpi"><small>Invested</small><b id="kc">-</b></div>
+    <div class="card kpi"><small>Unrealised result</small><b id="kp">-</b></div>
+    <div class="card kpi"><small>Return</small><b id="kr">-</b></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Allocation by asset class</h2>
+      <svg id="donut" viewBox="0 0 200 200" width="100%" style="max-width:240px;display:block;margin:auto"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <h2>Holdings <span class="tag">(click a header to sort)</span></h2>
+      <div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Add a purchase</h2>
+    <form id="f">
+      <label>Ticker<select id="t"></select></label>
+      <label>Date<input id="d" type="date" required></label>
+      <label>Quantity<input id="q" type="number" min="0" step="any" required></label>
+      <label>Price paid<input id="p" type="number" min="0" step="any" required></label>
+      <button type="submit">Add</button>
+    </form>
+    <div class="row">
+      <button class="ghost" id="exp" type="button">Export purchases (CSV)</button>
+      <button class="ghost" id="rst" type="button">Reset sample data</button>
+    </div>
+    <p class="note">The purchase list lives in this page's memory and, where the browser allows it, in local storage. To feed it from a spreadsheet, export a CSV with the columns ticker, date, quantity, price and load it in place of <code>SAMPLE_PURCHASES</code>.</p>
+  </section>
+</main>
+<script>
+// ---- Fictional instruments and sample prices (not real securities or quotes) ----
+const INSTRUMENTS = {
+  NWND:{name:"Northwind Plc",cls:"Equities",price:52.40},
+  CNTS:{name:"Contoso Energy Inc",cls:"Equities",price:231.10},
+  LTWR:{name:"Litware Capital 4% 2030",cls:"Bonds",price:99.35},
+  FBRK:{name:"Fabrikam Bond Fund R",cls:"Bonds",price:15.82},
+  ADVT:{name:"Adventure Alt Fund",cls:"Alternatives",price:108.60},
+  WGLB:{name:"Wide World Global ETF",cls:"Equities",price:84.75}
+};
+const SAMPLE_PURCHASES = [
+  {t:"NWND",d:"2025-03-10",q:120,p:47.80},{t:"NWND",d:"2025-09-02",q:60,p:50.15},
+  {t:"CNTS",d:"2025-04-22",q:25,p:205.30},{t:"LTWR",d:"2025-06-05",q:40,p:98.10},
+  {t:"FBRK",d:"2025-07-14",q:300,p:15.25},{t:"ADVT",d:"2025-11-03",q:30,p:104.00},
+  {t:"WGLB",d:"2026-01-19",q:80,p:79.40},{t:"WGLB",d:"2026-06-08",q:40,p:83.10}
+];
+const COLORS = {Equities:"#005966",Bonds:"#5D8D6C",Alternatives:"#7030A0",Cash:"#F4EEBE"};
+const KEY = "pfd-sample-purchases";
+let purchases;
+try { purchases = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { purchases = null; }
+if (!Array.isArray(purchases)) purchases = SAMPLE_PURCHASES.map(x => ({...x}));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(purchases)); } catch(e) {} };
+
+const fmt = n => n.toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = n => (n>=0?"+":"") + (n*100).toFixed(2) + "%";
+const cls = n => n>=0 ? "pos" : "neg";
+
+function positions(){
+  const m = {};
+  for (const x of purchases){
+    const i = INSTRUMENTS[x.t]; if(!i) continue;
+    const r = m[x.t] ||= {t:x.t,name:i.name,cls:i.cls,qty:0,cost:0,price:i.price};
+    r.qty += x.q; r.cost += x.q * x.p;
+  }
+  return Object.values(m).map(r => ({...r, avg:r.cost/r.qty, mv:r.qty*r.price, pl:r.qty*r.price-r.cost, ret:(r.qty*r.price-r.cost)/r.cost}));
+}
+let sortKey = "mv", sortDir = -1;
+const COLS = [["t","Ticker"],["name","Name"],["qty","Qty"],["avg","Avg cost"],["price","Price"],["mv","Value"],["pl","Result"],["ret","Return"]];
+
+function render(){
+  const pos = positions();
+  const mv = pos.reduce((a,r)=>a+r.mv,0), cost = pos.reduce((a,r)=>a+r.cost,0), pl = mv-cost;
+  document.getElementById("kv").textContent = fmt(mv);
+  document.getElementById("kc").textContent = fmt(cost);
+  const kp = document.getElementById("kp"), kr = document.getElementById("kr");
+  kp.textContent = fmt(pl); kp.className = cls(pl);
+  kr.textContent = cost ? pct(pl/cost) : "-"; kr.className = cls(pl);
+
+  pos.sort((a,b)=> (typeof a[sortKey]==="string" ? a[sortKey].localeCompare(b[sortKey]) : a[sortKey]-b[sortKey]) * sortDir);
+  document.querySelector("#tbl thead").innerHTML = "<tr>" + COLS.map(([k,l])=>`<th data-k="${k}">${l}${k===sortKey?(sortDir>0?" ▲":" ▼"):""}</th>`).join("") + "</tr>";
+  document.querySelector("#tbl tbody").innerHTML = pos.map(r =>
+    `<tr><td>${r.t}</td><td>${r.name}</td><td>${r.qty}</td><td>${fmt(r.avg)}</td><td>${fmt(r.price)}</td><td>${fmt(r.mv)}</td><td class="${cls(r.pl)}">${fmt(r.pl)}</td><td class="${cls(r.pl)}">${pct(r.ret)}</td></tr>`).join("");
+  document.querySelectorAll("#tbl th").forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = k===sortKey ? -sortDir : -1; sortKey = k; render(); });
+
+  // donut
+  const by = {}; pos.forEach(r => by[r.cls] = (by[r.cls]||0) + r.mv);
+  const R = 70, C = 2*Math.PI*R; let off = 0, svg = `<circle cx="100" cy="100" r="${R}" fill="none" stroke="#1f3a3f" stroke-width="28"/>`, lg = "";
+  for (const [k,v] of Object.entries(by)){
+    const f = v/mv;
+    svg += `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${COLORS[k]}" stroke-width="28" stroke-dasharray="${f*C} ${C}" stroke-dashoffset="${-off*C}" transform="rotate(-90 100 100)"/>`;
+    off += f;
+    lg += `<span><span><i class="dot" style="background:${COLORS[k]}"></i>${k}</span><span>${(f*100).toFixed(1)}%</span></span>`;
+  }
+  document.getElementById("donut").innerHTML = svg + `<text x="100" y="105" text-anchor="middle" fill="#F4EEBE" font-size="14">${Object.keys(by).length} classes</text>`;
+  document.getElementById("legend").innerHTML = lg;
+}
+
+const sel = document.getElementById("t");
+sel.innerHTML = Object.entries(INSTRUMENTS).map(([k,v])=>`<option value="${k}">${k} - ${v.name}</option>`).join("");
+document.getElementById("d").valueAsDate = new Date();
+document.getElementById("f").onsubmit = e => {
+  e.preventDefault();
+  const q = +document.getElementById("q").value, p = +document.getElementById("p").value;
+  if (!(q>0) || !(p>0)) return;
+  purchases.push({t:sel.value, d:document.getElementById("d").value, q, p}); save(); render(); e.target.reset();
+  document.getElementById("d").valueAsDate = new Date();
+};
+document.getElementById("rst").onclick = () => { purchases = SAMPLE_PURCHASES.map(x=>({...x})); save(); render(); };
+document.getElementById("exp").onclick = () => {
+  const csv = "ticker,date,quantity,price\n" + purchases.map(x=>[x.t,x.d,x.q,x.p].join(",")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download = "purchases.csv"; a.click();
+};
+render();
+</script>
+</body>
+</html>
