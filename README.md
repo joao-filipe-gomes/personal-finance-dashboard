@@ -2,6 +2,8 @@
 
 A single-file, dependency-free dashboard for tracking security purchases: market value, invested amount, unrealised result, return, allocation by asset class and a sortable holdings table.
 
+> **What this shows:** A small front-end project with no dependencies: one HTML file with a holdings table, allocation and returns, on fictional data.
+
 ![Dashboard](docs/screenshot.png)
 
 All data is **fictional**: invented instruments, quantities and prices. Prices are fixed sample values, not live quotes.
