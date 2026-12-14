@@ -1,4 +1,4 @@
-# Personal finance dashboard
+<img src="assets/banner.png" alt="Personal Finance Dashboard" width="100%">
 
 A single-file, dependency-free dashboard for tracking security purchases: market value, invested amount, unrealised result, return, allocation by asset class and a sortable holdings table.
 
